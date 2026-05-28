@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -20,6 +21,7 @@ import {
   IconSidebarOauth,
   IconSidebarProviders,
   IconSidebarQuota,
+  IconSidebarUsage,
   IconSidebarSystem,
 } from '@/components/ui/icons';
 import { INLINE_LOGO_JPEG } from '@/assets/logoInline';
@@ -41,6 +43,7 @@ const sidebarIcons: Record<string, ReactNode> = {
   authFiles: <IconSidebarAuthFiles size={18} />,
   oauth: <IconSidebarOauth size={18} />,
   quota: <IconSidebarQuota size={18} />,
+  usageStatistics: <IconSidebarUsage size={18} />,
   config: <IconSidebarConfig size={18} />,
   logs: <IconSidebarLogs size={18} />,
   system: <IconSidebarSystem size={18} />,
@@ -212,6 +215,7 @@ export function MainLayout() {
   const location = useLocation();
 
   const logout = useAuthStore((state) => state.logout);
+  const apiBase = useAuthStore((state) => state.apiBase);
 
   const config = useConfigStore((state) => state.config);
   const fetchConfig = useConfigStore((state) => state.fetchConfig);
@@ -235,6 +239,10 @@ export function MainLayout() {
   const abbrBrandName = t('title.abbr');
   const isLogsPage = location.pathname.startsWith('/logs');
   const showSidebarLabels = !sidebarCollapsed || sidebarOpen;
+  const usageUrl = useMemo(() => {
+    const normalizedBase = (apiBase || '').replace(/\/+$/, '');
+    return normalizedBase ? `${normalizedBase}/usage` : '/usage';
+  }, [apiBase]);
 
   // 将顶部悬浮控制区高度写入 CSS 变量，供移动端粘性元素和浮层避让。
   useLayoutEffect(() => {
@@ -425,6 +433,15 @@ export function MainLayout() {
       id: 'observe',
       labelKey: 'nav_groups.observe',
       items: [
+        {
+          path: usageUrl,
+          labelKey: 'nav.usage_statistics',
+          metaKey: 'nav_meta.usage_statistics',
+          defaultLabel: '用量统计',
+          defaultMeta: 'CPA 请求用量',
+          icon: sidebarIcons.usageStatistics,
+          external: true,
+        },
         {
           path: '/quota',
           labelKey: 'nav.quota_management',
@@ -725,7 +742,31 @@ export function MainLayout() {
                   ? <div className="nav-group-label">{t(group.labelKey)}</div>
                   : idx > 0 && <div className="nav-group-divider" aria-hidden="true" />}
                 {group.items.map((item) => {
-                  const itemLabel = t(item.labelKey);
+                  const itemLabel = t(item.labelKey, {
+                    defaultValue: item.defaultLabel ?? item.labelKey,
+                  });
+                  const itemMeta = t(item.metaKey, {
+                    defaultValue: item.defaultMeta ?? item.metaKey,
+                  });
+                  if (item.external) {
+                    return (
+                      <a
+                        key={item.path}
+                        href={item.path}
+                        className="nav-item"
+                        onClick={() => setSidebarOpen(false)}
+                        title={showSidebarLabels ? undefined : itemLabel}
+                      >
+                        <span className="nav-icon">{item.icon}</span>
+                        {showSidebarLabels && (
+                          <span className="nav-text">
+                            <span className="nav-label">{itemLabel}</span>
+                            <span className="nav-meta">{itemMeta}</span>
+                          </span>
+                        )}
+                      </a>
+                    );
+                  }
                   return (
                     <NavLink
                       key={item.path}
@@ -738,7 +779,7 @@ export function MainLayout() {
                       {showSidebarLabels && (
                         <span className="nav-text">
                           <span className="nav-label">{itemLabel}</span>
-                          <span className="nav-meta">{t(item.metaKey)}</span>
+                          <span className="nav-meta">{itemMeta}</span>
                         </span>
                       )}
                     </NavLink>
